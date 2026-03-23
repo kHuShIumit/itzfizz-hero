@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ITZFIZZ — Scroll Hero</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.4/gsap.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.4/ScrollTrigger.min.js"></script>
+
+  <style>
+    :root {
+      --bg: #080808;
+      --accent: #c8f065;
+      --accent2: #ff4d2e;
+      --text: #f0ede8;
+      --muted: rgba(240,237,232,0.4);
+      --border: rgba(255,255,255,0.07);
+    }
+
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+    html { scroll-behavior: auto; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      overflow-x: hidden;
+      cursor: none;
+    }
+
+    /* ── CURSOR ── */
+    #cursor {
+      position: fixed; width: 10px; height: 10px;
+      background: var(--accent); border-radius: 50%;
+      pointer-events: none; z-index: 9999;
+      transform: translate(-50%,-50%);
+      mix-blend-mode: difference;
+      transition: width .2s, height .2s;
+    }
+    #cursor-ring {
+      position: fixed; width: 36px; height: 36px;
+      border: 1px solid rgba(200,240,101,0.45); border-radius: 50%;
+      pointer-events: none; z-index: 9998;
+      transform: translate(-50%,-50%);
+    }
+
+    /* ── SCROLL PROGRESS ── */
+    #progress {
+      position: fixed; top: 0; left: 0; height: 2px;
+      background: var(--accent); width: 0%; z-index: 9997;
+      transition: none;
+    }
+
+    /* ── NOISE ── */
+    body::after {
+      content: '';
+      position: fixed; inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+      opacity: .028; pointer-events: none; z-index: 1000;
+    }
+
+    /* ── SCROLLBAR ── */
+    ::-webkit-scrollbar { width: 3px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: var(--accent); border-radius: 2px; }
+
+    /* ── SCROLL SECTION ── */
+    .scroll-section { height: 300vh; position: relative; }
+
+    .sticky-wrap {
+      position: sticky; top: 0; height: 100vh;
+      overflow: hidden;
+    }
+
+    /* ── GRID LINES ── */
+    .grid-lines {
+      position: absolute; inset: 0;
+      display: flex; justify-content: space-between;
+      padding: 0 40px; pointer-events: none; z-index: 0;
+    }
+    .gl { width: 1px; background: var(--border); height: 100%; transform-origin: top; }
+
+    .h-lines {
+      position: absolute; inset: 0;
+      display: flex; flex-direction: column;
+      justify-content: space-between; padding: 80px 0;
+      pointer-events: none; z-index: 0;
+    }
+    .hl { width: 100%; height: 1px; background: var(--border); }
+
+    /* ── TOP BAR ── */
+    .top-bar {
+      position: absolute; top: 0; left: 0; right: 0;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 20px 40px; z-index: 20;
+    }
+    .logo {
+      display: flex; align-items: center; gap: 10px;
+    }
+    .logo-dot {
+      width: 24px; height: 24px; border-radius: 50%;
+      background: var(--accent);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 8px; font-weight: 700; color: #000;
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .logo-name {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px; letter-spacing: .2em;
+      color: var(--muted); text-transform: uppercase;
+    }
+    .nav { display: flex; gap: 32px; }
+    .nav a {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px; letter-spacing: .15em;
+      color: var(--muted); text-decoration: none;
+      text-transform: uppercase;
+      transition: color .2s;
+    }
+    .nav a:hover { color: var(--text); }
+    .nav-btn {
+      border: 1px solid var(--accent); color: var(--accent);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px; letter-spacing: .15em;
+      padding: 8px 18px; background: transparent; cursor: none;
+      text-transform: uppercase;
+      transition: background .2s, color .2s;
+    }
+    .nav-btn:hover { background: var(--accent); color: #000; }
+
+    /* ── HEADLINE ── */
+    .headline-wrap {
+      position: absolute; top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 10; text-align: center;
+      width: 100%; pointer-events: none;
+    }
+    .headline {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: clamp(3.5rem, 13vw, 13rem);
+      letter-spacing: .15em;
+      line-height: .85;
+      display: flex; justify-content: center; flex-wrap: wrap;
+      overflow: hidden; padding-bottom: 8px;
+    }
+    .h-letter { display: inline-block; }
+    .tagline {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px; letter-spacing: .4em;
+      color: var(--muted); margin-top: 16px;
+      text-transform: uppercase;
+    }
+
+    /* ── CAR ── */
+    .car-wrap {
+      position: absolute; left: 50%; top: 50%;
+      transform: translate(-50%, -48%);
+      width: clamp(280px, 52vw, 780px);
+      z-index: 10;
+    }
+    .car-wrap svg {
+      width: 100%;
+      filter: drop-shadow(0 30px 80px rgba(200,240,101,.14))
+              drop-shadow(0 0 40px rgba(200,240,101,.05));
+    }
+
+    /* ── STATS ── */
+    .stats {
+      position: absolute; bottom: 72px; left: 0; right: 0;
+      padding: 0 40px; z-index: 20;
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px;
+      max-width: 1100px; margin: 0 auto;
+    }
+    .stat-card {
+      border: 1px solid var(--border);
+      background: rgba(0,0,0,.3);
+      backdrop-filter: blur(8px);
+      padding: 20px;
+    }
+    .stat-num {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: clamp(2rem, 5vw, 4.5rem);
+      color: var(--accent); line-height: 1;
+      letter-spacing: -.02em;
+    }
+    .stat-label {
+      font-size: 12px; color: var(--text);
+      margin-top: 6px; line-height: 1.4;
+    }
+    .stat-sub { font-size: 11px; color: var(--muted); }
+
+    /* ── BOTTOM BAR ── */
+    .bottom-bar {
+      position: absolute; bottom: 0; left: 0; right: 0;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 40px;
+      border-top: 1px solid var(--border); z-index: 20;
+    }
+    .bottom-bar span {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px; letter-spacing: .3em;
+      color: var(--muted); text-transform: uppercase;
+    }
+    .scroll-hint { display: flex; align-items: center; gap: 8px; }
+    .scroll-line { width: 32px; height: 1px; background: var(--muted); }
+
+    /* ── AFTER SECTION ── */
+    .after-section {
+      min-height: 100vh; background: var(--bg);
+      display: flex; align-items: center; justify-content: center;
+      padding: 120px 40px; position: relative;
+    }
+    .after-inner { max-width: 1000px; width: 100%; z-index: 1; }
+    .section-tag {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px; letter-spacing: .3em;
+      color: var(--accent); text-transform: uppercase; margin-bottom: 24px;
+    }
+    .after-heading {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: clamp(3rem, 8vw, 8rem);
+      line-height: .9; letter-spacing: .03em;
+      margin-bottom: 60px;
+    }
+    .hollow { -webkit-text-stroke: 1px var(--text); color: transparent; }
+    .services {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px;
+    }
+    .svc { border-top: 1px solid var(--border); padding-top: 24px; }
+    .svc-title {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px; letter-spacing: .2em;
+      color: var(--accent); text-transform: uppercase; margin-bottom: 12px;
+    }
+    .svc-desc { font-size: 13px; color: var(--muted); line-height: 1.7; }
+
+    /* ── RESPONSIVE ── */
+    @media (max-width: 768px) {
+      .nav { display: none; }
+      .stats { grid-template-columns: repeat(2, 1fr); bottom: 56px; padding: 0 16px; }
+      .top-bar { padding: 16px 20px; }
+      .bottom-bar { padding: 12px 20px; }
+      .services { grid-template-columns: 1fr; }
+      .after-section { padding: 80px 20px; }
+      .grid-lines { padding: 0 20px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Cursor -->
+  <div id="cursor"></div>
+  <div id="cursor-ring"></div>
+
+  <!-- Scroll progress -->
+  <div id="progress"></div>
+
+  <!-- ── SCROLL SECTION ── -->
+  <div class="scroll-section" id="scrollSection">
+    <div class="sticky-wrap" id="stickyWrap">
+
+      <!-- Grid -->
+      <div class="grid-lines">
+        <div class="gl"></div><div class="gl"></div><div class="gl"></div>
+        <div class="gl"></div><div class="gl"></div><div class="gl"></div>
+        <div class="gl"></div>
+      </div>
+      <div class="h-lines">
+        <div class="hl"></div><div class="hl"></div><div class="hl"></div>
+        <div class="hl"></div><div class="hl"></div>
+      </div>
+
+      <!-- Top bar -->
+      <div class="top-bar" id="topBar">
+        <div class="logo">
+          <div class="logo-dot">IF</div>
+          <span class="logo-name">Itzfizz Digital</span>
+        </div>
+        <nav class="nav">
+          <a href="#">Work</a>
+          <a href="#">Studio</a>
+          <a href="#">Process</a>
+          <a href="#">Journal</a>
+        </nav>
+        <button class="nav-btn">Start</button>
+      </div>
+
+      <!-- Headline -->
+      <div class="headline-wrap" id="headlineWrap">
+        <div class="headline" id="headline"></div>
+        <p class="tagline" id="tagline">Premium Digital Experiences</p>
+      </div>
+
+      <!-- Car -->
+      <div class="car-wrap" id="carWrap">
+        <svg viewBox="0 0 820 460" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <!-- Shadow -->
+          <ellipse cx="410" cy="405" rx="265" ry="28" fill="rgba(0,0,0,0.55)"/>
+          <!-- Body -->
+          <ellipse cx="410" cy="228" rx="308" ry="158" fill="#161616"/>
+          <!-- Hood -->
+          <path d="M172 198 Q222 158 302 148 L518 148 Q598 158 648 198 L658 228 Q598 213 518 208 L302 208 Q222 213 162 228 Z" fill="#202020" stroke="#2a2a2a" stroke-width="1"/>
+          <!-- Windshield -->
+          <path d="M298 152 Q352 128 472 128 Q542 128 522 152 L298 152 Z" fill="#0c1e0c" stroke="rgba(200,240,101,0.25)" stroke-width="1"/>
+          <!-- Roof -->
+          <path d="M302 128 Q410 98 518 128 L508 144 Q410 118 312 144 Z" fill="#1c1c1c"/>
+          <!-- Rear window -->
+          <path d="M298 308 Q352 332 472 332 Q542 332 522 308 L298 308 Z" fill="#0c1e0c" stroke="rgba(200,240,101,0.25)" stroke-width="1"/>
+          <!-- Headlights -->
+          <path d="M177 206 Q196 198 222 196 L227 208 Q202 210 181 216 Z" fill="#c8f065" opacity="0.9"/>
+          <path d="M643 206 Q624 198 598 196 L593 208 Q618 210 639 216 Z" fill="#c8f065" opacity="0.9"/>
+          <!-- DRL lines -->
+          <line x1="185" y1="205" x2="218" y2="200" stroke="white" stroke-width="1" opacity="0.5"/>
+          <line x1="189" y1="209" x2="220" y2="204" stroke="white" stroke-width="1" opacity="0.35"/>
+          <line x1="635" y1="205" x2="602" y2="200" stroke="white" stroke-width="1" opacity="0.5"/>
+          <line x1="631" y1="209" x2="600" y2="204" stroke="white" stroke-width="1" opacity="0.35"/>
+          <!-- Taillights -->
+          <path d="M177 250 Q196 258 222 260 L227 248 Q202 246 181 240 Z" fill="#ff4d2e" opacity="0.85"/>
+          <path d="M643 250 Q624 258 598 260 L593 248 Q618 246 639 240 Z" fill="#ff4d2e" opacity="0.85"/>
+          <!-- Front splitter -->
+          <path d="M174 224 Q200 214 252 211 L252 219 Q200 222 177 231 Z" fill="#c8f065" opacity="0.7"/>
+          <path d="M646 224 Q620 214 568 211 L568 219 Q620 222 643 231 Z" fill="#c8f065" opacity="0.7"/>
+          <!-- Body line -->
+          <path d="M200 224 Q410 217 620 224" stroke="rgba(255,255,255,0.07)" stroke-width="1" fill="none"/>
+          <!-- Reflection -->
+          <path d="M282 183 Q352 173 482 176 Q422 166 352 168 Z" fill="rgba(255,255,255,0.04)"/>
+          <!-- Air intakes -->
+          <line x1="380" y1="154" x2="376" y2="168" stroke="rgba(200,240,101,0.18)" stroke-width="1"/>
+          <line x1="395" y1="152" x2="392" y2="167" stroke="rgba(200,240,101,0.18)" stroke-width="1"/>
+          <line x1="410" y1="151" x2="410" y2="166" stroke="rgba(200,240,101,0.18)" stroke-width="1"/>
+          <line x1="425" y1="152" x2="428" y2="167" stroke="rgba(200,240,101,0.18)" stroke-width="1"/>
+          <line x1="440" y1="154" x2="444" y2="168" stroke="rgba(200,240,101,0.18)" stroke-width="1"/>
+          <!-- Center line -->
+          <line x1="410" y1="144" x2="410" y2="314" stroke="rgba(200,240,101,0.1)" stroke-width="1" stroke-dasharray="4 6"/>
+          <!-- WHEELS -->
+          <!-- Front Left -->
+          <ellipse cx="256" cy="173" rx="62" ry="50" fill="#090909"/>
+          <ellipse cx="256" cy="173" rx="55" ry="43" fill="#121212"/>
+          <ellipse cx="256" cy="173" rx="42" ry="33" fill="#181818" stroke="#252525" stroke-width="1"/>
+          <line x1="256" y1="173" x2="256" y2="140" stroke="#2e2e2e" stroke-width="3" stroke-linecap="round"/>
+          <line x1="256" y1="173" x2="284" y2="190" stroke="#2e2e2e" stroke-width="3" stroke-linecap="round"/>
+          <line x1="256" y1="173" x2="228" y2="190" stroke="#2e2e2e" stroke-width="3" stroke-linecap="round"/>
+          <line x1="256" y1="173" x2="256" y2="206" stroke="#2e2e2e" stroke-width="3" stroke-linecap="round"/>
+          <line x1="256" y1="173" x2="228" y2="156" stroke="#2e2e2e" stroke-width="3" stroke-linecap="round"/>
+          <line x1="256" y1="173" x2="284" y2="156" stroke="#2e2e2e" stroke-width="3" stroke-linecap="round"/>
+          <ellipse cx="256" cy="173" rx="10" ry="8" fill="#c8f065" opacity="0.65"/>
+          <ellipse cx="256" cy="173" rx="5" ry="4" fill="#080808"/>
+          <ellipse cx="229" cy="173" rx="7" ry="4" fill="#ff4d2e" opacity="0.55"/>
+          <!-- Front Right -->
+          <ellipse cx="564" cy="173" rx="62" ry="50" fill="#090909"/>
+          <ellipse cx="564" cy="173" rx="55" ry="43" fill="#121212"/>
+          <ellipse cx="564" cy="173" rx="42" ry="33" fill="#181818" stroke="#252525" stroke-width="1"/>
+          <line x1="564" y1="173" x2="564" y2="140" stroke="#2e2e2e" stroke-width="3" stroke-linecap="round"/>
+          <line x1="564" y1="173" x2="592" y2="190" stroke="#2e2e2e" stroke-width="3" stroke-linecap="round"/>
+          <line x1="564" y1="173" x2="536" y2="190" stroke="#2e2e2e" stroke-width="3" stroke-linecap="round"/>
+          <line x1="564" y1="173" x2="564" y2="206" stroke="#2e2e2e" stroke-width="3" stroke-linecap="round"/>
+          <line x1="564" y1="173" x2="536" y2="156" stroke="#2e2e2e" stroke-width="3" stroke-linecap="round"/>
+          <line x1="564" y1="173" x2="592" y2="156" stroke="#2e2e2e" stroke-width="3" stroke-linecap="round"/>
+          <ellipse cx="564" cy="173" rx="10" ry="8" fill="#c8f065" opacity="0.65"/>
+          <ellipse cx="564" cy="173" rx="5" ry="4" fill="#080808"/>
+          <ellipse cx="591" cy="173" rx="7" ry="4" fill="#ff4d2e" opacity="0.55"/>
+          <!-- Rear Left -->
+          <ellipse cx="256" cy="283" rx="62" ry="50" fill="#090909"/>
+          <ellipse cx="256" cy="283" rx="55" ry="43" fill="#121212"/>
+          <ellipse cx="256" cy="283" rx="42" ry="33" fill="#181818" stroke="#252525" stroke-width="1"/>
+          <line x1="256" y1="283" x2="256" y2="250" stroke="#2e2e2e" stroke-width="3" stroke-linecap="round"/>
+          <line x1="256" y1="283" x2="284" y2="300" stroke="#2e2e2e" stroke-width="3" stroke-linecap="round"/>
+          <line x1="256" y1="283" x2="228" y2="300" stroke="#2e2e2e" stroke-width="3" stroke-linecap="round"/>
+          <line x1="256" y1="283" x2="256" y2="316" stroke="#2e2e2e" stroke-width="3" stroke-linecap="round"/>
+          <line x1="256" y1="283" x2="228" y2="266" stroke="#2e2e2e" stroke-width="3" stroke-linecap="round"/>
+          <line x1="256" y1="283" x2="284" y2="266" stroke="#2e2e2e" stroke-width="3" stroke-linecap="round"/>
+          <ellipse cx="256" cy="283" rx="10" ry="8" fill="#c8f065" opacity="0.65"/>
+          <ellipse cx="256" cy="283" rx="5" ry="4" fill="#080808"/>
+          <ellipse cx="229" cy="283" rx="7" ry="4" fill="#ff4d2e" opacity="0.55"/>
+          <!-- Rear Right -->
+          <ellipse cx="564" cy="283" rx="62" ry="50" fill="#090909"/>
+          <ellipse cx="564" cy="283" rx="55" ry="43" fill="#121212"/>
+          <ellipse cx="564" cy="283" rx="42" ry="33" fill="#181818" stroke="#252525" stroke-width="1"/>
+          <line x1="564" y1="283" x2="564" y2="250" stroke="#2e2e2e" stroke-width="3" stroke-linecap="round"/>
+          <line x1="564" y1="283" x2="592" y2="300" stroke="#2e2e2e" stroke-width="3" stroke-linecap="round"/>
+          <line x1="564" y1="283" x2="536" y2="300" stroke="#2e2e2e" stroke-width="3" stroke-linecap="round"/>
+          <line x1="564" y1="283" x2="564" y2="316" stroke="#2e2e2e" stroke-width="3" stroke-linecap="round"/>
+          <line x1="564" y1="283" x2="536" y2="266" stroke="#2e2e2e" stroke-width="3" stroke-linecap="round"/>
+          <line x1="564" y1="283" x2="592" y2="266" stroke="#2e2e2e" stroke-width="3" stroke-linecap="round"/>
+          <ellipse cx="564" cy="283" rx="10" ry="8" fill="#c8f065" opacity="0.65"/>
+          <ellipse cx="564" cy="283" rx="5" ry="4" fill="#080808"/>
+          <ellipse cx="591" cy="283" rx="7" ry="4" fill="#ff4d2e" opacity="0.55"/>
+          <!-- Exhaust -->
+          <ellipse cx="372" cy="323" rx="17" ry="7" fill="#0e0e0e" stroke="#282828" stroke-width="1"/>
+          <ellipse cx="448" cy="323" rx="17" ry="7" fill="#0e0e0e" stroke="#282828" stroke-width="1"/>
+          <ellipse cx="372" cy="323" rx="11" ry="4" fill="#080808"/>
+          <ellipse cx="448" cy="323" rx="11" ry="4" fill="#080808"/>
+        </svg>
+      </div>
+
+      <!-- Stats -->
+      <div class="stats" id="statsGrid">
+        <div class="stat-card">
+          <div class="stat-num">58%</div>
+          <div class="stat-label">Increase in pick up</div>
+          <div class="stat-sub">point use</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-num">23%</div>
+          <div class="stat-label">Decreased in customer</div>
+          <div class="stat-sub">phone calls</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-num">27%</div>
+          <div class="stat-label">Increase in pick up</div>
+          <div class="stat-sub">point use</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-num">40%</div>
+          <div class="stat-label">Decreased in customer</div>
+          <div class="stat-sub">phone calls</div>
+        </div>
+      </div>
+
+      <!-- Bottom bar -->
+      <div class="bottom-bar" id="bottomBar">
+        <span>Scroll to explore</span>
+        <div class="scroll-hint">
+          <div class="scroll-line"></div>
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+            <path d="M7 2v10M7 12l-4-4M7 12l4-4" stroke="#c8f065" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <span>Mumbai, IN</span>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ── AFTER SECTION ── -->
+  <div class="after-section">
+    <div class="grid-lines" style="position:absolute;inset:0;pointer-events:none;">
+      <div class="gl"></div><div class="gl"></div><div class="gl"></div>
+      <div class="gl"></div><div class="gl"></div><div class="gl"></div>
+      <div class="gl"></div>
+    </div>
+    <div class="after-inner">
+      <p class="section-tag">— What We Do</p>
+      <h2 class="after-heading">
+        WE BUILD<br>
+        <span class="hollow">DIGITAL</span><br>
+        MASTERPIECES
+      </h2>
+      <div class="services">
+        <div class="svc">
+          <div class="svc-title">Brand Identity</div>
+          <p class="svc-desc">Distinctive visual systems that command attention and build lasting recognition.</p>
+        </div>
+        <div class="svc">
+          <div class="svc-title">Web Design</div>
+          <p class="svc-desc">Scroll-driven experiences that convert visitors into believers.</p>
+        </div>
+        <div class="svc">
+          <div class="svc-title">Motion Design</div>
+          <p class="svc-desc">Animations that breathe life into your digital presence.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    gsap.registerPlugin(ScrollTrigger);
+
+    // ── CURSOR ──
+    const cursor = document.getElementById('cursor');
+    const ring = document.getElementById('cursor-ring');
+    window.addEventListener('mousemove', e => {
+      gsap.to(cursor, { x: e.clientX, y: e.clientY, duration: 0.05 });
+      gsap.to(ring,   { x: e.clientX, y: e.clientY, duration: 0.18, ease: 'power2.out' });
+    });
+
+    // ── BUILD HEADLINE ──
+    const text = 'WELCOME ITZFIZZ';
+    const hl = document.getElementById('headline');
+    text.split('').forEach(ch => {
+      const span = document.createElement('span');
+      span.className = 'h-letter';
+      span.textContent = ch === ' ' ? '\u00A0' : ch;
+      if (ch === ' ') span.style.width = '0.3em';
+      hl.appendChild(span);
+    });
+
+    // ── INTRO ANIMATION ──
+    const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
+
+    tl.from('.gl', { scaleY: 0, transformOrigin: 'top', duration: 1.4, stagger: 0.07 }, 0)
+      .from('#topBar',    { y: -40, opacity: 0, duration: 0.8 }, 0.3)
+      .from('.h-letter',  { y: 110, opacity: 0, duration: 0.9, stagger: { amount: 0.65 } }, 0.5)
+      .from('#tagline',   { y: 24, opacity: 0, duration: 0.7 }, 0.95)
+      .from('#carWrap',   { y: 70, opacity: 0, duration: 1.1, ease: 'power3.out' }, 0.6)
+      .from('.stat-card', { y: 44, opacity: 0, duration: 0.65, stagger: 0.1 }, 1.05)
+      .from('#bottomBar', { y: 24, opacity: 0, duration: 0.6 }, 1.25);
+
+    // ── SCROLL ANIMATION ──
+    const car = document.getElementById('carWrap');
+    const headlineWrap = document.getElementById('headlineWrap');
+    const statCards = document.querySelectorAll('.stat-card');
+    const progress = document.getElementById('progress');
+
+    function ease(t) { return t < 0.5 ? 2*t*t : -1+(4-2*t)*t; }
+    function lerp(a, b, t) { return a + (b - a) * t; }
+
+    ScrollTrigger.create({
+      trigger: '#scrollSection',
+      start: 'top top',
+      end: 'bottom bottom',
+      scrub: 1.1,
+      onUpdate(self) {
+        const p = self.progress;
+
+        // Progress bar
+        progress.style.width = (p * 100) + '%';
+
+        // Car movement — 3 phases
+        let x, y, rot, sc, op;
+        if (p <= 0.4) {
+          const t = ease(p / 0.4);
+          x = lerp(0, -28, t); y = lerp(0, -14, t);
+          rot = lerp(0, 7, t); sc = lerp(1, 1.14, t); op = 1;
+        } else if (p <= 0.7) {
+          const t = ease((p - 0.4) / 0.3);
+          x = lerp(-28, 14, t); y = lerp(-14, -28, t);
+          rot = lerp(7, -5, t); sc = lerp(1.14, 1.34, t); op = 1;
+        } else {
+          const t = ease((p - 0.7) / 0.3);
+          x = lerp(14, 0, t); y = lerp(-28, -65, t);
+          rot = lerp(-5, 0, t); sc = lerp(1.34, 0.75, t);
+          op = lerp(1, 0, t);
+        }
+
+        gsap.set(car, { xPercent: x, yPercent: y, rotation: rot, scale: sc, opacity: op });
+
+        // Headline parallax + fade
+        const hFade = Math.min(p * 2.2, 1);
+        gsap.set(headlineWrap, { yPercent: lerp(0, -22, p), opacity: lerp(1, 0.15, hFade) });
+
+        // Stats slide away
+        statCards.forEach((s, i) => {
+          const d = i * 0.07;
+          const lp = Math.max(0, Math.min(1, (p - d) / 0.5));
+          const el = ease(lp);
+          gsap.set(s, {
+            xPercent: lerp(0, i % 2 === 0 ? -50 : 50, el),
+            opacity: lerp(1, 0, el)
+          });
+        });
+      }
+    });
+
+    // After section reveal
+    gsap.from('.after-inner', {
+      opacity: 0, y: 60, duration: 1,
+      scrollTrigger: { trigger: '.after-section', start: 'top 75%' }
+    });
+    gsap.from('.svc', {
+      opacity: 0, y: 30, duration: 0.7, stagger: 0.15,
+      scrollTrigger: { trigger: '.services', start: 'top 80%' }
+    });
+  </script>
+</body>
+</html>
